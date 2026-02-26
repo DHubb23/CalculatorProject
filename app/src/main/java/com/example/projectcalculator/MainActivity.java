@@ -8,7 +8,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
 import android.widget.TextView;
-
+import java.text.DecimalFormat;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.constraintlayout.widget.ConstraintLayout;
 import androidx.constraintlayout.widget.ConstraintSet;
@@ -17,7 +17,13 @@ import com.example.projectcalculator.databinding.ActivityMainBinding;
 
 public class MainActivity extends AppCompatActivity {
     private ActivityMainBinding binding;
-
+    private TextView display;
+    CalculatorClickHandler click = new CalculatorClickHandler();
+    Model model = new Model();
+    private String currentInput = "0";
+    private boolean newNumber = true;
+    private double lastSecondNum = 0;
+    private boolean equalsPressed = false;
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -39,7 +45,7 @@ public class MainActivity extends AppCompatActivity {
         String[] text = getResources().getStringArray(R.array.btnText);
         String[] tag = getResources().getStringArray(R.array.btnTag);
 
-        TextView display = new TextView(this);
+        display = new TextView(this);
         display.setId(View.generateViewId());
         display.setText("0");
         display.setTextSize(48);
@@ -56,6 +62,8 @@ public class MainActivity extends AppCompatActivity {
                 btn.setText(text[count]);
                 btn.setTextSize(28);
                 btn.setTag(tag[count]);
+
+                btn.setOnClickListener(click);
 
                 layout.addView(btn);
 
@@ -98,5 +106,157 @@ public class MainActivity extends AppCompatActivity {
         set.applyTo(layout);
     }
 
+    //CONTROLLER HANDLES BUTTON INPUTS
+    class CalculatorClickHandler implements View.OnClickListener {
+        @Override
+        public void onClick(View view) {
+            String tag = view.getTag().toString();
+
+            switch (tag) {
+                case "btn0": case "btn1": case "btn2": case "btn3":
+                case "btn4": case "btn5": case "btn6":
+                case "btn7": case "btn8": case "btn9":
+                    handleDigit(((Button)view).getText().toString());
+                    break;
+
+                case "btnDec": handleDigit("."); break;
+
+                case "btnPlus": handleOperator("+"); break;
+                case "btnSub": handleOperator("-"); break;
+                case "btnMult": handleOperator("×"); break;
+                case "btnDiv": handleOperator("÷"); break;
+                case "btnSqrt": handleSqrt(); break;
+                case "btnPerc": handlePercent(); break;
+                case "btnNeg": handleNegate(); break;
+
+                case "btnEq": handleEquals();break;
+                case "btnClear": clearAll(); break;
+            }
+        }
+    }
+    //CONTROLLERS
+    private void handleDigit(String digit) {
+        if (newNumber) {
+            if (digit.equals(".")) {
+                currentInput = "0.";
+            } else {
+                currentInput = digit;
+            }
+            newNumber = false;
+        } else {
+            if (digit.equals(".") && currentInput.contains(".")) {
+                return;
+            }
+            currentInput += digit;
+        }
+
+        display.setText(currentInput);
+    }
+    private void handleOperator(String op){
+        if (!model.operator.isEmpty() && !newNumber) {
+            model.secondNum = Double.parseDouble(currentInput);
+            double result = model.calculate();
+
+            currentInput = formatResult(result);
+            display.setText(currentInput);
+            model.firstNum = result;
+        }
+        else {
+            model.firstNum = Double.parseDouble(currentInput);
+        }
+        model.operator = op;
+        newNumber = true;
+        equalsPressed = false;
+    }
+    private void handleSqrt() {
+        double value = Double.parseDouble(currentInput);
+
+        if (value >= 0) {
+            double result = Math.sqrt(value);
+            currentInput = formatResult(result);
+            display.setText(currentInput);
+        }
+        newNumber = true;
+    }
+    private void handlePercent() {
+        double value = Double.parseDouble(currentInput);
+
+        if (model.operator == null || model.operator.isEmpty()) {
+            value = 0;
+        }
+        else if (model.operator.equals("+") || model.operator.equals("-")) {
+            value = model.firstNum * (value / 100.0);
+        }
+        else if (model.operator.equals("×") || model.operator.equals("÷")) {
+            value = value / 100.0;
+        }
+        currentInput = formatResult(value);
+        display.setText(currentInput);
+    }
+    private void handleNegate() {
+
+        double value = Double.parseDouble(currentInput);
+        value = -value;
+        currentInput = formatResult(value);
+        display.setText(currentInput);
+    }
+    private void handleEquals(){
+
+        if (model.operator == null || model.operator.isEmpty()) {
+            display.setText(currentInput);
+            newNumber = true;
+            return;
+        }
+
+        if (!equalsPressed) {
+            model.secondNum = Double.parseDouble(currentInput);
+            lastSecondNum = model.secondNum;
+            equalsPressed = true;
+        }
+        else {
+            model.secondNum = lastSecondNum;
+        }
+
+        double result = model.calculate();
+
+        model.firstNum = result;
+        currentInput = formatResult(result);
+        display.setText(currentInput);
+
+        newNumber = true;
+    }
+    private void clearAll(){
+        currentInput = "0";
+        display.setText("0");
+        model.reset();
+        newNumber = true;
+    }
+
+    //MODEL
+    public class Model {
+
+        double firstNum;
+        double secondNum;
+        String operator = "";
+
+        public double calculate() {
+            switch(operator) {
+                case "+": return firstNum + secondNum;
+                case "-": return firstNum - secondNum;
+                case "×": return firstNum * secondNum;
+                case "÷": if(secondNum == 0) return 0; return firstNum / secondNum;
+            }
+            return 0;
+        }
+        public void reset() {
+            firstNum = 0;
+            secondNum = 0;
+            operator = "";
+        }
+    }
+    private String formatResult(double value) {
+        DecimalFormat df = new DecimalFormat("0.##########");
+        return df.format(value);
+    }
 
 }
